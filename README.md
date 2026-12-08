@@ -89,13 +89,17 @@ required. To build offline, set `SDL_SOURCE_DIR`, `CHDR_SOURCE_DIR` and
 ## Format and verification notes
 
 The image must contain an ISO 9660 filesystem. Unsupported sector modes and
-multi-extent files produce an error. The CUE reader supports binary track files.
+multi-extent files produce an error. The CUE reader supports binary track files
+and uses the Dreamcast high-density area marker to locate the first track in
+that area.
 Support for all disc variants is not yet verified.
 
 Windows and Linux builds pass. Synthetic images have been extracted in each
 supported format, including 2336-byte CDI sectors. One user-supplied GDI
-extracted all 144 files on Windows. Other real images, Linux runtime,
-performance and the redesigned interface still need testing.
+extracted all 144 files on Windows. The European Tokyo Highway Challenge 2
+CUE listed 152 files on Windows and Linux. Windows extracted all 152, with
+SHA-256 hashes matching the source sectors. Other real images, performance
+and the redesigned interface still need testing.
 
 ## Third-party notices
 

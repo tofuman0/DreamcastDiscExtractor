@@ -3,12 +3,18 @@
 #include <cctype>
 #include <fstream>
 #include <iomanip>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <unordered_set>
 
 namespace DiscExtractor
 {
+namespace
+{
+constexpr uint32_t HighDensityStartSector = 45000;
+}
+
 Disc ReadCue(const std::filesystem::path& path)
 {
     std::ifstream descriptor(path);
@@ -22,6 +28,7 @@ Disc ReadCue(const std::filesystem::path& path)
     Track track;
     bool hasTrack = false;
     bool hasIndex = false;
+    bool startsHighDensityArea = false;
     std::string line;
     while (std::getline(descriptor, line))
     {
@@ -32,7 +39,16 @@ Disc ReadCue(const std::filesystem::path& path)
         {
             character = static_cast<char>(std::toupper(static_cast<unsigned char>(character)));
         }
-        if (command == "FILE")
+        if (command == "REM")
+        {
+            std::string density;
+            std::string area;
+            if (record >> density >> area && density == "HIGH-DENSITY" && area == "AREA")
+            {
+                startsHighDensityArea = true;
+            }
+        }
+        else if (command == "FILE")
         {
             std::string filename;
             std::string type;
@@ -110,6 +126,16 @@ Disc ReadCue(const std::filesystem::path& path)
                 if (track.m_Offset >= std::filesystem::file_size(track.m_Path))
                 {
                     throw std::runtime_error("CUE index is outside the track file");
+                }
+                if (startsHighDensityArea)
+                {
+                    // The CUE index is file-relative. ISO extents can use absolute disc sectors.
+                    if (index > std::numeric_limits<uint32_t>::max() - HighDensityStartSector)
+                    {
+                        throw std::runtime_error("CUE high-density track is outside the disc");
+                    }
+                    track.m_StartSector = HighDensityStartSector + static_cast<uint32_t>(index);
+                    startsHighDensityArea = false;
                 }
                 disc.m_Tracks.push_back(track);
                 hasIndex = true;

@@ -145,6 +145,11 @@ Record ReadRecord(const uint8_t* data, size_t available)
 
 std::vector<File> ReadFiles(SectorReader& source, const Record& root, uint32_t base)
 {
+    if (!root.m_Directory || root.m_Size < 34)
+    {
+        throw std::runtime_error("Invalid ISO root directory");
+    }
+
     std::vector<File> files;
     std::set<uint32_t> directories;
     std::function<void(const Record&, const std::filesystem::path&, uint32_t)> visit;
@@ -161,6 +166,16 @@ std::vector<File> ReadFiles(SectorReader& source, const Record& root, uint32_t b
             const Sector sector = source.Read(directory.m_Sector - base + index);
             const size_t limit = std::min<size_t>(SectorSize, directory.m_Size - static_cast<size_t>(index) * SectorSize);
             size_t pos = 0;
+            if (depth == 0 && index == 0)
+            {
+                const Record self = ReadRecord(sector.data(), limit);
+                if (!self.m_Directory || self.m_Name != std::string(1, '\0') ||
+                    self.m_Sector != root.m_Sector || self.m_Size != root.m_Size)
+                {
+                    throw std::runtime_error("Invalid ISO root directory");
+                }
+                pos = sector[0];
+            }
             while (pos < limit && sector[pos] != 0)
             {
                 const Record record = ReadRecord(sector.data() + pos, limit - pos);
